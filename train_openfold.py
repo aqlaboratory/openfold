@@ -433,7 +433,8 @@ def main(args):
         wdb_logger.experiment.save(f"{freeze_path}")
 
     trainer_kws = ['num_nodes', 'precision', 'max_epochs', 'log_every_n_steps',
-                   'flush_logs_ever_n_steps', 'num_sanity_val_steps', 'reload_dataloaders_every_n_epochs']
+                   'flush_logs_ever_n_steps', 'num_sanity_val_steps', 'reload_dataloaders_every_n_epochs',
+                   'accumulate_grad_batches']
     trainer_args = {k: v for k, v in vars(args).items() if k in trainer_kws}
     trainer_args.update({
         'default_root_dir': args.output_dir,
