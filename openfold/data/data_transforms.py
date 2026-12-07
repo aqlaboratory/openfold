@@ -797,6 +797,7 @@ def atom37_to_frames(protein, eps=1e-8):
     aatype = protein["aatype"]
     all_atom_positions = protein["all_atom_positions"]
     all_atom_mask = protein["all_atom_mask"]
+    pos_dtype = all_atom_positions.dtype
 
     if is_multimer:
         all_atom_positions = Vec3Array.from_array(all_atom_positions)
@@ -894,7 +895,7 @@ def atom37_to_frames(protein, eps=1e-8):
     )
     gt_exists = torch.min(gt_atoms_exist, dim=-1)[0] * group_exists
 
-    rots = torch.eye(3, dtype=all_atom_mask.dtype, device=aatype.device)
+    rots = torch.eye(3, dtype=pos_dtype, device=aatype.device)
     rots = torch.tile(rots, (*((1,) * batch_dims), 8, 1, 1))
     rots[..., 0, 0, 0] = -1
     rots[..., 0, 2, 2] = -1
@@ -910,7 +911,7 @@ def atom37_to_frames(protein, eps=1e-8):
         *((1,) * batch_dims), 21, 8
     )
     restype_rigidgroup_rots = torch.eye(
-        3, dtype=all_atom_mask.dtype, device=aatype.device
+        3, dtype=pos_dtype, device=aatype.device
     )
     restype_rigidgroup_rots = torch.tile(
         restype_rigidgroup_rots,
