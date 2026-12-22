@@ -1689,7 +1689,9 @@ class AlphaFoldLoss(nn.Module):
         super(AlphaFoldLoss, self).__init__()
         self.config = config
 
-    def loss(self, out, batch, _return_breakdown=False):
+    def loss(
+        self, out, batch, _return_breakdown=False, _return_nonfinite_count=False
+    ):
         """
         Rename previous forward() as loss()
         so that can be reused in the subclass 
@@ -1757,10 +1759,12 @@ class AlphaFoldLoss(nn.Module):
 
         cum_loss = 0.
         losses = {}
+        nonfinite_component_count = 0
         for loss_name, loss_fn in loss_fns.items():
             weight = self.config[loss_name].weight
             loss = loss_fn()
             if torch.isnan(loss) or torch.isinf(loss):
+                nonfinite_component_count += 1
                 # for k,v in batch.items():
                 #    if torch.any(torch.isnan(v)) or torch.any(torch.isinf(v)):
                 #        logging.warning(f"{k}: is nan")
@@ -1778,16 +1782,21 @@ class AlphaFoldLoss(nn.Module):
         cum_loss = cum_loss * torch.sqrt(min(seq_len, crop_len))
 
         losses["loss"] = cum_loss.detach().clone()
+        if _return_nonfinite_count:
+            losses["_nonfinite_component_count"] = torch.tensor(
+                nonfinite_component_count, dtype=torch.int64, device=cum_loss.device
+            )
 
         if not _return_breakdown:
             return cum_loss
 
         return cum_loss, losses
 
-    def forward(self, out, batch, _return_breakdown=False):
-        if not _return_breakdown:
-            cum_loss = self.loss(out, batch, _return_breakdown)
-            return cum_loss
-        else:
-            cum_loss, losses = self.loss(out, batch, _return_breakdown)
-            return cum_loss, losses
+    def forward(
+        self, out, batch, _return_breakdown=False, _return_nonfinite_count=False
+    ):
+        if _return_nonfinite_count:
+            return self.loss(
+                out, batch, _return_breakdown, _return_nonfinite_count=True
+            )
+        return self.loss(out, batch, _return_breakdown)

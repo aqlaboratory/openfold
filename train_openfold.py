@@ -112,9 +112,27 @@ class OpenFoldWrapper(pl.LightningModule):
                                                   ground_truth=ground_truth)
 
         # Compute loss
-        loss, loss_breakdown = self.loss(
-            outputs, batch, _return_breakdown=True
+        ddp_failfast = (
+            isinstance(self.trainer.strategy, DDPStrategy)
+            and not isinstance(self.trainer.strategy, DeepSpeedStrategy)
+            and torch.distributed.is_available()
+            and torch.distributed.is_initialized()
         )
+        if ddp_failfast:
+            loss, loss_breakdown = self.loss(
+                outputs, batch, _return_breakdown=True,
+                _return_nonfinite_count=True,
+            )
+            nonfinite_count = loss_breakdown.pop("_nonfinite_component_count")
+            torch.distributed.all_reduce(
+                nonfinite_count, op=torch.distributed.ReduceOp.MAX
+            )
+            if nonfinite_count.item():
+                raise FloatingPointError("Nonfinite loss component on at least one rank")
+        else:
+            loss, loss_breakdown = self.loss(
+                outputs, batch, _return_breakdown=True
+            )
 
         # Log it
         self._log(loss_breakdown, batch, outputs)
